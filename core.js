@@ -250,6 +250,7 @@
   function modeKey(c) {
     if (c.test) return '"test"';
     if (c.typing) return '"battitura"';
+    if (c.auto) return '"auto"';
     var as = c.add.on || c.sub, md = c.mul.on || c.div;
     return JSON.stringify([c.dur, c.dec || 0, c.add.on, c.sub, as && c.add.a, as && c.add.b, c.mul.on, c.div, md && c.mul.a, md && c.mul.b, c.focus || '']);
   }
@@ -325,6 +326,33 @@
     for (var i = q.length - 1; i > 0; i--) { var j = rnd(0, i, r), t = q[i]; q[i] = q[j]; q[j] = t; }
     return q;
   }
+  // Automatic training (site note, 2026-11-26): n questions, ladder steps drawn by weight and interleaved.
+  // Weight: the frontier of each operation (nextSteps) 3, steps already at the goal 0.3 (review), steps past the
+  // frontier 1 if already played, 0.15 if never (rare: first the frontier); then × how far the step is from the goal
+  // time (0.5-3). A fixed count, not a time limit, so every session has the same length whatever the mix.
+  var AUTO_N = 30;
+  function autoWeights(qs, now) {
+    var st = stepScores(qs, now), front = {}, seen = {};
+    nextSteps(st).forEach(function (s) { front[s.id] = 1; });
+    return st.map(function (s) {
+      var op = s.id.charAt(0), w;
+      if (front[s.id]) w = 3;
+      else if (!seen[op] && STEPS.some(function (x) { return x.id.charAt(0) === op && front[x.id]; })) w = 0.3; // before the frontier = at goal
+      else w = s.ms == null ? 0.15 : 1;
+      if (front[s.id]) seen[op] = 1;
+      if (s.ms != null) w *= Math.max(0.5, Math.min(3, s.ms / (s.base * LEVELS[GOAL].k)));
+      return { id: s.id, w: w };
+    });
+  }
+  function autoQueue(qs, now, n, r) {
+    var ws = autoWeights(qs, now || Date.now()), tot = ws.reduce(function (a, x) { return a + x.w; }, 0), out = [], p = null;
+    for (var i = 0; i < (n || AUTO_N); i++) {
+      var u = (r || Math.random)() * tot, k = 0;
+      while (k < ws.length - 1 && (u -= ws[k].w) > 0) k++;
+      out.push(p = nextQ(STEP[ws[k].id].cfg, r, p));
+    }
+    return out;
+  }
   // One number for a test: 100 × geometric mean of base / time over the questions, i.e. 100 ≈ the level of 45 in Classica.
   function testIndex(qs) {
     if (!qs.length) return 0;
@@ -332,6 +360,6 @@
     return Math.round(100 * Math.exp(s / qs.length));
   }
 
-  var api = { PRESETS: PRESETS, SKILLS: SKILLS, STEPS: STEPS, LEVELS: LEVELS, skillOf: skillOf, stepOf: stepOf, testQueue: testQueue, testIndex: testIndex, skillScores: skillScores, stepScores: stepScores, nextSteps: nextSteps, estimate: estimate, levelOf: levelOf, OPNAME: OPNAME, fmt: fmt, carries: carries, makeQ: makeQ, nextQ: nextQ, isRight: isRight, isPrefix: isPrefix, groupStats: groupStats, relOf: relOf, label: label, drill: drill, modeKey: modeKey, typingQ: typingQ, typingStats: typingStats, median: median, tagsFor: tagsFor };
+  var api = { PRESETS: PRESETS, SKILLS: SKILLS, STEPS: STEPS, LEVELS: LEVELS, skillOf: skillOf, stepOf: stepOf, testQueue: testQueue, autoQueue: autoQueue, autoWeights: autoWeights, testIndex: testIndex, skillScores: skillScores, stepScores: stepScores, nextSteps: nextSteps, estimate: estimate, levelOf: levelOf, OPNAME: OPNAME, fmt: fmt, carries: carries, makeQ: makeQ, nextQ: nextQ, isRight: isRight, isPrefix: isPrefix, groupStats: groupStats, relOf: relOf, label: label, drill: drill, modeKey: modeKey, typingQ: typingQ, typingStats: typingStats, median: median, tagsFor: tagsFor };
   if (typeof module !== 'undefined') module.exports = api; else root.MM = api;
 })(this);

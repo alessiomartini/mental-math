@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mental Math: calcolo veloce</title>
 <meta name="description" content="Allenamento di calcolo mentale a tempo con statistiche automatiche e esercizi mirati sulle tue lacune.">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <script>try { var t = localStorage.getItem('mm-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
 </head>
 <body>
@@ -16,9 +16,9 @@
 
 <main>
 <section id="home">
-  <div class="test-box"><div><b>Test delle abilità</b><br><small>42 domande, 2 per ognuno dei 21 passi (dalle tabelline ai riporti grandi), senza limite di tempo: misura dove sei forte e dove no. Rifallo ogni settimana per vedere i progressi.</small></div><button class="primary" id="start-test">Inizia il test</button></div>
+  <div class="test-box auto"><div><b>Allenamento automatico</b><br><small>30 domande mescolate, scelte in base ai tuoi dati: soprattutto il prossimo passo di ogni operazione e quelli dove sei più lento, con un po' di ripasso. Senza limite di tempo: conta il tempo per domanda.</small><br><small id="auto-focus"></small></div><button class="primary" id="start-auto">Allenati</button></div>
+  <div class="test-box"><div><b>Test delle abilità</b><br><small>42 domande, 2 per ognuno dei 21 passi (dalle tabelline ai riporti grandi), senza limite di tempo: misura dove sei forte e dove no. Rifallo ogni settimana per vedere i progressi.</small></div><button id="start-test">Inizia il test</button></div>
   <div class="test-box"><div><b>Battitura</b><br><small>60 s: compare un numero (da 1 a 4 cifre) e lo riscrivi uguale. Misura quanto del tempo di risposta se ne va a scrivere.</small></div><button id="start-typing">Inizia</button></div>
-  <div id="gaps-short"></div>
   <h2>Modalità</h2>
   <div id="presets" class="row"></div>
   <form id="cfg">
@@ -82,8 +82,8 @@
 </section>
 </main>
 
-<script src="core.js?v=8"></script>
-<script src="app.js?v=13"></script>
+<script src="core.js?v=9"></script>
+<script src="app.js?v=14"></script>
 <script src="notes-widget.js?v=2" data-site="mental-math"></script>
 </body>
 </html>
