@@ -70,6 +70,9 @@ details summary { cursor: pointer; color: var(--muted); }
 table.skills tr.grp th { padding-top: .7rem; color: var(--fg); font-weight: 600; }
 table.skills tr.next td { font-weight: 600; }
 .gap.step { border-left-color: var(--accent); }
+.chip { display: inline-block; padding: 0 .45rem; border-radius: 999px; color: #fff; font-size: .8rem; white-space: nowrap; }
+.chip.na { background: var(--line); color: var(--muted); }
+.groups td button { padding: .1rem .5rem; }
 
 /* step small multiples and the table heatmap */
 .charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem 1.2rem; margin-top: .6rem; }

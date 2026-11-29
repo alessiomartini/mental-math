@@ -151,13 +151,27 @@
 
   // ---------- stats ----------
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function gapsHtml(max) {
-    var seen = {}; // ×7 and ÷7 lead to the same drill: show it once
-    var g = MM.analyse(db.qs).filter(function (x) { var n = MM.drill(x.tag).name; return seen[n] ? false : (seen[n] = 1); }).slice(0, max);
-    if (!g.length) return '';
-    return g.map(function (x) {
-      return '<div class="gap"><span><b>' + esc(MM.label(x.tag)) + '</b><br><small>' + (x.ms / 1000).toFixed(1) + ' s (mediana), ' + Math.round((x.ratio - 1) * 100) + '% più lento di ' + MM.OPNAME[x.tag.charAt(0)] + ' con risultati della stessa lunghezza' + (x.slip >= 0.2 ? ', ' + Math.round(x.slip * 100) + '% con errori' : '') + ' · ' + x.n + ' domande</small></span>' +
-        '<button class="primary" data-drill="' + esc(x.tag) + '">Allenati</button></div>';
+  // Difficulty chip, green -> red on a log scale of rel (1 = my average), always with a word, not colour alone.
+  function chip(rel) {
+    if (rel == null) return '<span class="chip na">pochi dati</span>';
+    var p = Math.max(0, Math.min(1, Math.log(rel / 0.7) / Math.log(1.6 / 0.7)));
+    var word = rel < 0.85 ? 'facile' : rel < 1.15 ? 'nella media' : rel < 1.4 ? 'lento' : 'molto lento';
+    return '<span class="chip" style="background:hsl(' + Math.round(130 * (1 - p)) + ' 55% 40%)" title="' + (rel < 1 ? Math.round((1 - rel) * 100) + '% più veloce' : Math.round((rel - 1) * 100) + '% più lento') + ' della tua media, a parità di difficoltà">' + word + ' ' + rel.toFixed(2) + '</span>';
+  }
+  function groupsHtml() {
+    var gs = MM.groupStats(db.qs), ok = gs.filter(function (g) { return g.rel != null; }), few = gs.filter(function (g) { return g.rel == null; });
+    if (!ok.length) return '<p class="muted">Ancora pochi dati: gioca qualche partita.</p>';
+    var row = function (g) {
+      return '<tr><td>' + esc(g.name) + '</td><td><small>' + esc(g.kind) + '</small></td><td>' + chip(g.rel) + '</td><td>' + (g.ms == null ? '' : sec(g.ms)) + '</td><td>' + g.n + '</td><td>' + Math.round(100 * g.slip) + '%</td><td>' +
+        (g.drill ? '<button data-drill="' + esc(g.id) + '">Allenati</button>' : '') + '</td></tr>';
+    };
+    var head = '<tr><th>Gruppo</th><th>Raggruppato per</th><th>Difficoltà</th><th>Tempo</th><th>N</th><th title="Domande con almeno un errore di battitura">Errori</th><th></th></tr>';
+    return '<div class="scroll"><table class="skills groups">' + head + ok.map(row).join('') + '</table></div>' +
+      (few.length ? '<details><summary>Gruppi con meno di 10 domande (' + few.length + ')</summary><div class="scroll"><table class="skills groups">' + head + few.map(row).join('') + '</table></div></details>' : '');
+  }
+  function hardHtml(max) {
+    return MM.groupStats(db.qs).filter(function (g) { return g.rel >= 1.15 && g.drill; }).slice(0, max).map(function (g) {
+      return '<div class="gap"><span><b>' + esc(g.name) + '</b> ' + chip(g.rel) + '<br><small>' + sec(g.ms) + ' · ' + g.n + ' domande</small></span><button class="primary" data-drill="' + esc(g.id) + '">Allenati</button></div>';
     }).join('');
   }
   // Radar (spider) chart on one absolute axis: seconds per question on a log scale, 15 s at the centre, 0.5 s
@@ -217,7 +231,7 @@
     }).join('');
   }
   function renderHome() {
-    var h = gapsHtml(3), p = nextHtml();
+    var h = hardHtml(3), p = nextHtml();
     $('#gaps-short').innerHTML = (p ? '<h2>Prossimi passi</h2>' + p : '') + (h ? '<h2>Da migliorare</h2>' + h : '') + (db.sessions.length ? '' : '<p class="muted">Gioca qualche partita: il sito trova da solo dove sei più lento e ti propone esercizi mirati.</p>');
   }
   // Stats are built on questions, not games: every answered question is one data point, grouped by what it is
@@ -228,7 +242,7 @@
     $('#steps').innerHTML = stepCharts(st);
     $('#facts').innerHTML = factsHtml();
     $('#typing').innerHTML = typingHtml();
-    $('#gaps-full').innerHTML = gapsHtml(20) || '<p class="muted">Nessuna lacuna trovata (o pochi dati: gioca ancora).</p>';
+    $('#groups').innerHTML = groupsHtml();
     // summary of every mode (also imported games, which have scores only): the launcher for "Gioca"
     var keys = [], last = {};
     db.sessions.slice().reverse().forEach(function (s) { if (keys.indexOf(s.key) < 0) { keys.push(s.key); last[s.key] = s; } });
@@ -236,12 +250,19 @@
     keys.sort(function (a, b) { return count(b) - count(a); }); // most played first
     playCfgs = keys.map(function (k) { return last[k].cfg; });
     var mean = function (a) { return a.reduce(function (x, y) { return x + y; }, 0) / a.length; };
+    // difficulty of each mode: the same rel as the groups, over the questions played in that mode
+    var keyOf = {}; db.sessions.forEach(function (s) { keyOf[s.id] = s.key; });
+    var modeRel = {};
+    keys.forEach(function (k) {
+      var mine = db.qs.filter(function (q) { return keyOf[q.s] === k; });
+      modeRel[k] = mine.length >= 10 ? MM.relOf(mine, db.qs) : null;
+    });
     var rows = keys.map(function (k, i) {
       var sc = db.sessions.filter(function (s) { return s.key === k; }).map(function (s) { return s.score; });
-      return '<tr><td>' + esc(last[k].name) + '</td><td>' + sc.length + '</td><td>' + sc[sc.length - 1] + '</td><td>' +
+      return '<tr><td>' + esc(last[k].name) + '</td><td>' + (k === '"battitura"' || last[k].src ? '' : chip(modeRel[k])) + '</td><td>' + sc.length + '</td><td>' + sc[sc.length - 1] + '</td><td>' +
         mean(sc.slice(-10)).toFixed(1) + '</td><td>' + Math.max.apply(null, sc) + '</td><td><button data-play="' + i + '">Gioca</button></td></tr>';
     }).join('');
-    $('#summary').innerHTML = rows ? '<div class="scroll"><table><tr><th>Modalità</th><th>Partite</th><th>Ultima</th><th title="Media delle ultime 10 partite">Media 10</th><th>Record</th><th></th></tr>' + rows + '</table></div>' : '<p class="muted">Ancora nessuna partita.</p>';
+    $('#summary').innerHTML = rows ? '<div class="scroll"><table><tr><th>Modalità</th><th title="Quanto sei lento nelle domande di questa modalità rispetto alla tua media, a parità di difficoltà">Difficoltà</th><th>Partite</th><th>Ultima</th><th title="Media delle ultime 10 partite">Media 10</th><th>Record</th><th></th></tr>' + rows + '</table></div>' : '<p class="muted">Ancora nessuna partita.</p>';
     $('#classic').innerHTML = classicHtml();
   }
   var playCfgs = [];

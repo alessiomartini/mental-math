@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mental Math: calcolo veloce</title>
 <meta name="description" content="Allenamento di calcolo mentale a tempo con statistiche automatiche e esercizi mirati sulle tue lacune.">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script>try { var t = localStorage.getItem('mm-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
 </head>
 <body>
@@ -68,9 +68,9 @@
   <h2>Battitura</h2>
   <p class="muted">Tempo per riscrivere un numero, per numero di cifre, accanto al tempo tipico delle tue risposte con lo stesso numero di cifre. La quota è la parte della risposta che se ne va a scrivere (stima: la battitura include anche il tempo per leggere il numero).</p>
   <div id="typing"></div>
-  <h2>Lacune</h2>
-  <p class="muted">Confronta il tuo tempo mediano su ogni tipo di domanda con quello della sua operazione (×7 contro tutte le ×, addizioni con 2 riporti contro tutte le addizioni). Servono almeno 10 domande di un tipo.</p>
-  <div id="gaps-full"></div>
+  <h2>Gruppi di domande</h2>
+  <p class="muted">Le stesse domande raggruppate in tanti modi (per operazione, passo, tipo, lunghezza del risultato; un gruppo può contenere un altro), dal più difficile per te al più facile. Difficoltà = il tuo tempo nel gruppo diviso per la tua media, dopo aver diviso ogni domanda per il tempo di riferimento del suo passo: 1 = come al solito, 1,5 = 50% più lento. Servono almeno 10 domande.</p>
+  <div id="groups"></div>
   <h2>Modalità</h2>
   <div id="summary"></div>
   <h2>Classica: punti a partita</h2>
@@ -82,8 +82,8 @@
 </section>
 </main>
 
-<script src="core.js?v=7"></script>
-<script src="app.js?v=12"></script>
+<script src="core.js?v=8"></script>
+<script src="app.js?v=13"></script>
 <script src="notes-widget.js?v=2" data-site="mental-math"></script>
 </body>
 </html>

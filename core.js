@@ -151,32 +151,44 @@
 
   function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
 
-  // Gap analysis over the last `last` questions: a tag is a gap when, with n >= MIN,
-  // its median time is >= SLOW x its operation's median, or its slip rate is high.
-  var MIN = 10, SLOW = 1.25, LAST = 3000;
-  function analyse(qs) {
-    qs = qs.slice(-LAST);
-    // Bigger answers take longer for everyone: first divide each time by the median of questions
-    // with the same operation and the same number of answer digits, then compare tags on that ratio.
-    var groups = {};
-    var gk = function (q) { return q.op + (q.al || 0); };
-    qs.forEach(function (q) { (groups[gk(q)] = groups[gk(q)] || []).push(q.ms); });
-    var gm = {}; Object.keys(groups).forEach(function (k) { gm[k] = median(groups[k]); });
-    var byTag = {};
-    qs.forEach(function (q) { tagsFor(q).forEach(function (t) { (byTag[t] = byTag[t] || []).push(q); }); });
-    var out = [];
-    Object.keys(byTag).forEach(function (t) {
-      var op = t.charAt(0), list = byTag[t], base = byTag[op];
-      if (t === op || t.indexOf(':') >= 0 || list.length < MIN || !base) return; // ladder steps have their own table
-      var mt = median(list.map(function (q) { return q.ms; })), mo = median(base.map(function (q) { return q.ms; }));
-      var slip = list.filter(function (q) { return q.slip; }).length / list.length;
-      var slipO = base.filter(function (q) { return q.slip; }).length / base.length;
-      var ratio = median(list.map(function (q) { return q.ms / gm[gk(q)]; }));
-      // slips are rarer and noisier than times: need more questions before flagging on them alone
-      var slipGap = list.length >= 20 && slip >= 0.2 && slip >= 2 * slipO;
-      if (ratio >= SLOW || slipGap) out.push({ tag: t, n: list.length, ms: mt, opMs: mo, ratio: ratio, slip: slip });
+  // ---------- groups: many overlapping ways to slice the questions, to find where I struggle (site note, 2026-11-26) ----------
+  // rel = how slow a group is compared with all my questions, after removing the difficulty of each question:
+  // every time is divided by the reference time of its ladder step (so a 3-digit sum is not "slow" just for being long),
+  // then rel = time-weighted geometric mean of that ratio in the group / the same over all questions. 1 = my average.
+  var MIN = 10;
+  function groupsOf(q) {
+    var st = stepOf(q), al = q.al || String(q.ans || '').replace('.', '').length || 0;
+    var g = [{ id: q.op, kind: 'Operazione' }, { id: st, kind: 'Passo' }];
+    tagsFor(q).forEach(function (t) { if (t !== q.op && t.indexOf(':') < 0 && !/^[×÷]r\d$/.test(t)) g.push({ id: t, kind: 'Tipo' }); }); // ×r/÷r = the 1×2 steps
+    if (al) g.push({ id: 'L' + Math.min(al, 4), kind: 'Lunghezza del risultato' });
+    return g;
+  }
+  function groupName(id) {
+    if (/^L\d$/.test(id)) return 'risultato a ' + id.slice(1) + (id === 'L4' ? '+' : '') + (id === 'L1' ? ' cifra' : ' cifre');
+    if (OPNAME[id]) return OPNAME[id].charAt(0).toUpperCase() + OPNAME[id].slice(1);
+    return label(id);
+  }
+  // A question as "time / its step's reference time", scaled by 500 so estimate()'s cap never bites.
+  function ratioQ(q) { return { ms: 500 * Math.min(CAP, q.skip ? Math.max(q.ms, SKIP) : q.ms) / STEP[stepOf(q)].base, s: q.s }; }
+  function relOf(sub, all, now) {
+    now = now || Date.now();
+    return estimate(sub.map(ratioQ), now, 1).ms / estimate(all.filter(function (q) { return q.ms; }).map(ratioQ), now, 1).ms;
+  }
+  function groupStats(qs, now) {
+    now = now || Date.now();
+    var by = {}, kind = {}, all = [];
+    qs.forEach(function (q) {
+      if (!q.ms || !q.op) return;
+      var r = ratioQ(q);
+      all.push(r);
+      groupsOf(q).forEach(function (g) { (by[g.id] = by[g.id] || { qs: [], raw: [] }).qs.push(r); by[g.id].raw.push(q); kind[g.id] = g.kind; });
     });
-    return out.sort(function (a, b) { return (b.ratio + b.slip) - (a.ratio + a.slip); });
+    var ref = estimate(all, now, 1).ms;
+    return Object.keys(by).map(function (id) {
+      var e = estimate(by[id].qs, now, MIN), t = estimate(by[id].raw, now, MIN), raw = by[id].raw;
+      return { id: id, kind: kind[id], name: groupName(id), n: raw.length, ms: t.ms, rel: e.ms == null ? null : e.ms / ref,
+        slip: raw.filter(function (q) { return q.slip; }).length / raw.length, drill: !/^L\d$/.test(id) };
+    }).sort(function (a, b) { return (b.rel || 0) - (a.rel || 0); });
   }
 
   var OPNAME = { '+': 'addizioni', '-': 'sottrazioni', '×': 'moltiplicazioni', '÷': 'divisioni' };
@@ -195,6 +207,11 @@
   function drill(t) {
     if (STEP[t]) return JSON.parse(JSON.stringify(STEP[t].cfg));
     var op = t.charAt(0), rest = t.slice(1);
+    if (!rest) { // a whole operation, with the Classica ranges
+      var k = JSON.parse(JSON.stringify(PRESETS.classica));
+      k.add.on = op === '+'; k.sub = op === '-'; k.mul.on = op === '×'; k.div = op === '÷'; k.name = 'Allenamento: ' + OPNAME[op];
+      return k;
+    }
     var c = { name: 'Allenamento: ' + label(t), dur: 120, dec: 0, add: { on: false, a: [2, 100], b: [2, 100] }, sub: false, mul: { on: false, a: [2, 12], b: [2, 100] }, div: false };
     if (op === '+' || op === '-') {
       if (op === '+') c.add.on = true; else c.sub = true;
@@ -315,6 +332,6 @@
     return Math.round(100 * Math.exp(s / qs.length));
   }
 
-  var api = { PRESETS: PRESETS, SKILLS: SKILLS, STEPS: STEPS, LEVELS: LEVELS, skillOf: skillOf, stepOf: stepOf, testQueue: testQueue, testIndex: testIndex, skillScores: skillScores, stepScores: stepScores, nextSteps: nextSteps, estimate: estimate, levelOf: levelOf, OPNAME: OPNAME, fmt: fmt, carries: carries, makeQ: makeQ, nextQ: nextQ, isRight: isRight, isPrefix: isPrefix, analyse: analyse, label: label, drill: drill, modeKey: modeKey, typingQ: typingQ, typingStats: typingStats, median: median, tagsFor: tagsFor };
+  var api = { PRESETS: PRESETS, SKILLS: SKILLS, STEPS: STEPS, LEVELS: LEVELS, skillOf: skillOf, stepOf: stepOf, testQueue: testQueue, testIndex: testIndex, skillScores: skillScores, stepScores: stepScores, nextSteps: nextSteps, estimate: estimate, levelOf: levelOf, OPNAME: OPNAME, fmt: fmt, carries: carries, makeQ: makeQ, nextQ: nextQ, isRight: isRight, isPrefix: isPrefix, groupStats: groupStats, relOf: relOf, label: label, drill: drill, modeKey: modeKey, typingQ: typingQ, typingStats: typingStats, median: median, tagsFor: tagsFor };
   if (typeof module !== 'undefined') module.exports = api; else root.MM = api;
 })(this);

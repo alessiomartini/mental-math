@@ -31,18 +31,22 @@ for (let i = 0; i < 200; i++) assert.ok(M.nextQ(d7).f === 7);
 const c2 = M.drill('+c2');
 for (let i = 0; i < 200; i++) assert.ok(M.nextQ(c2).tags.includes('+c2'));
 
-// analysis finds a slow ×7 and nothing else
+// groups: a slow ×7 in the tables is the slowest group; old questions (no tags, no al) do not crash
 const qs = [];
-for (let f = 2; f <= 12; f++) for (let i = 0; i < 20; i++) qs.push({ op: '×', tags: ['×', '×' + f], ms: f === 7 ? 4000 : 1500, slip: false });
-const gaps = M.analyse(qs);
-assert.deepStrictEqual(gaps.map(g => g.tag), ['×7']);
-// time that depends only on answer length (Classica + Numeri grandi mixed) is not a gap
+for (let f = 2; f <= 12; f++) for (let i = 0; i < 20; i++) qs.push({ op: '×', x: String(f), y: String(2 + i % 11), ms: f === 7 ? 4000 : 1500, slip: false });
+qs.push({ op: '+', x: '58', y: '67', ms: 3000 });
+const gs = M.groupStats(qs);
+assert.strictEqual(gs[0].id, '×7');
+assert.ok(gs[0].rel > 2 && gs.find(g => g.id === '×3').rel < 1);
+// time that only follows each step's reference time is the same everywhere: every group close to 1
 const big = [];
 for (const k of ['classica', 'grandi', 'estese']) for (let i = 0; i < 3000; i++) {
   const q = M.nextQ(M.PRESETS[k]);
-  big.push({ op: q.op, tags: q.tags, al: q.al, ms: 500 * q.al, slip: false });
+  big.push({ op: q.op, x: q.x, y: q.y, al: q.al, ms: M.STEPS.find(s => s.id === M.stepOf(q)).base });
 }
-assert.deepStrictEqual(M.analyse(big).map(g => g.tag), []);
+assert.ok(M.groupStats(big).every(g => g.rel == null || Math.abs(g.rel - 1) < 1e-6));
+// a whole-operation drill asks only that operation
+for (let i = 0; i < 100; i++) assert.strictEqual(M.nextQ(M.drill('÷')).op, '÷');
 // ladder: every step's drill produces only questions of that step, never the same question twice in a row
 assert.strictEqual(M.testQueue().length, M.STEPS.length * 2);
 for (const s of M.STEPS) { let p = null; for (let i = 0; i < 300; i++) { const q = M.nextQ(M.drill(s.id), null, p); assert.strictEqual(M.stepOf(q), s.id, s.id); assert.ok(!p || q.x + q.op + q.y !== p.x + p.op + p.y); p = q; } }
