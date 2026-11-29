@@ -9,6 +9,7 @@
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { v: 1, sessions: [], qs: [] }; } catch (e) { return { v: 1, sessions: [], qs: [] }; } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { alert('Spazio pieno: esporta i dati e cancella i più vecchi.'); } }
   var db = load();
+  db.ty = db.ty || []; // typing samples (added 2026-11-29), kept apart from qs: they are not arithmetic questions
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
   // ---------- theme ----------
@@ -94,9 +95,9 @@
       if (!game.queue.length) return finish();
       game.q = game.queue.shift();
       $('#time').textContent = (game.total - game.queue.length) + '/' + game.total;
-    } else game.q = MM.nextQ(game.cfg, null, game.q);
+    } else game.q = game.cfg.typing ? MM.typingQ(null, game.q) : MM.nextQ(game.cfg, null, game.q);
     game.shown = performance.now(); game.slip = false;
-    $('#question').textContent = game.q.x + ' ' + (game.q.op === '-' ? '−' : game.q.op) + ' ' + game.q.y;
+    $('#question').textContent = game.cfg.typing ? game.q.x : game.q.x + ' ' + (game.q.op === '-' ? '−' : game.q.op) + ' ' + game.q.y;
     input.value = '';
   }
   function tick() {
@@ -113,7 +114,8 @@
     else if (!MM.isPrefix(input.value, q.ans)) game.slip = true;
   });
   function record(skip) {
-    var q = game.q, r = { op: q.op, x: q.x, y: q.y, al: q.al, ms: Math.round(performance.now() - game.shown), slip: game.slip || skip, tags: q.tags };
+    var q = game.q, ms = Math.round(performance.now() - game.shown);
+    var r = game.cfg.typing ? { x: q.x, al: q.al, ms: ms, slip: game.slip } : { op: q.op, x: q.x, y: q.y, al: q.al, ms: ms, slip: game.slip || skip, tags: q.tags };
     if (q.skill) r.skill = q.skill;
     if (skip) r.skip = true; else { game.score++; $('#score').textContent = game.score; }
     game.qs.push(r);
@@ -125,6 +127,7 @@
   });
   $('#skip').addEventListener('click', function () { if (game && game.queue) { record(true); input.focus(); } });
   $('#start-test').addEventListener('click', function () { start({ test: true, name: 'Test delle abilità', dur: 0 }); });
+  $('#start-typing').addEventListener('click', function () { start({ typing: true, name: 'Battitura', dur: 60 }); });
   function finish() {
     var g = game; game = null;
     if (g.cfg.test) g.score = MM.testIndex(g.qs);
@@ -132,7 +135,7 @@
     var best = prev.reduce(function (m, s) { return Math.max(m, s.score); }, 0);
     var id = Date.now();
     db.sessions.push({ id: id, t: new Date().toISOString(), name: g.cfg.name, key: key, cfg: g.cfg, score: g.score });
-    g.qs.forEach(function (q) { q.s = id; db.qs.push(q); });
+    g.qs.forEach(function (q) { q.s = id; (g.cfg.typing ? db.ty : db.qs).push(q); });
     save();
     lastCfg = g.cfg;
     $('#res-radar').innerHTML = g.cfg.test ? radarSvg(MM.skillScores(db.qs)) + stepTable(MM.stepScores(db.qs)) : '';
@@ -224,6 +227,7 @@
     $('#radar').innerHTML = sk.some(function (s) { return s.ms != null; }) ? radarSvg(sk) + stepTable(st) : '<p class="muted">Ancora pochi dati: fai il test delle abilità.</p>';
     $('#steps').innerHTML = stepCharts(st);
     $('#facts').innerHTML = factsHtml();
+    $('#typing').innerHTML = typingHtml();
     $('#gaps-full').innerHTML = gapsHtml(20) || '<p class="muted">Nessuna lacuna trovata (o pochi dati: gioca ancora).</p>';
     // summary of every mode (also imported games, which have scores only): the launcher for "Gioca"
     var keys = [], last = {};
@@ -306,6 +310,15 @@
     return '<div class="facts">' + grids.join('') + '</div><div class="legend"><span>' + sec(FMIN) + ' <i class="ramp"></i> ' + sec(FMAX) + ' o più</span><span><i class="sw na"></i>meno di 3 domande</span></div>';
   }
 
+  // Typing time per number of digits, next to the answer time for results of the same length.
+  function typingHtml() {
+    if (!db.ty.length) return '<p class="muted">Ancora nessuna partita di battitura.</p>';
+    var rows = MM.typingStats(db.ty, db.qs).map(function (r) {
+      return '<tr><td>' + r.al + '</td><td>' + (r.ms == null ? '' : sec(r.ms)) + '</td><td>' + r.n + '</td><td>' + (r.ansMs == null ? '' : sec(r.ansMs)) + '</td><td>' + (r.share == null ? '' : Math.round(100 * r.share) + '%') + '</td></tr>';
+    }).join('');
+    return '<div class="scroll"><table><tr><th>Cifre</th><th>Battitura</th><th>N</th><th title="Tempo tipico delle tue risposte con lo stesso numero di cifre">Risposta</th><th title="Battitura / risposta">Quota battitura</th></tr>' + rows + '</table></div>';
+  }
+
   // Classica: score per game (dots) and mean of each day (line); the only per-mode chart, comparable with the past.
   function classicHtml() {
     var ss = db.sessions.filter(function (s) { return s.key === MM.modeKey(MM.PRESETS.classica); });
@@ -343,13 +356,14 @@
       var have = {}; db.sessions.forEach(function (s) { have[s.id] = 1; });
       d.sessions.forEach(function (s) { if (!have[s.id]) db.sessions.push(s); });
       d.qs.forEach(function (q) { if (!have[q.s]) db.qs.push(q); });
+      (d.ty || []).forEach(function (q) { if (!have[q.s]) db.ty.push(q); });
       db.sessions.sort(function (a, b) { return a.id - b.id; });
       save(); renderStats();
     }).catch(function () { alert('File non valido.'); });
     e.target.value = '';
   });
   $('#wipe').addEventListener('click', function () {
-    if (confirm('Cancellare tutte le statistiche di questo browser? Non si può annullare (esporta prima, se vuoi tenerle).')) { db = { v: 1, sessions: [], qs: [] }; save(); renderStats(); }
+    if (confirm('Cancellare tutte le statistiche di questo browser? Non si può annullare (esporta prima, se vuoi tenerle).')) { db = { v: 1, sessions: [], qs: [], ty: [] }; save(); renderStats(); }
   });
 
   addEventListener('load', function () { if (window.SiteNotes && SiteNotes.setContext) SiteNotes.setContext(function () { return { view: ['home', 'play', 'result', 'stats'].filter(function (v) { return !$('#' + v).hidden; })[0], mode: current && current.name }; }); });

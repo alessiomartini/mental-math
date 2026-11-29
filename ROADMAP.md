@@ -20,7 +20,7 @@
 - [ ] Giocare qualche settimana e tarare le soglie delle lacune (ora: n ≥ 10, mediana ≥ 1,25× la propria operazione)
 - [ ] Statistiche: al posto della sezione "lacune", un'etichetta colorata (verde → rosso) nella tabella delle modalità; aggiungere più modalità/raggruppamenti, anche sovrapposti, per far emergere i gruppi in cui faccio fatica (nota dal sito, 2026-11-26)
 - [ ] Un solo "Allenamento" automatico che sceglie da sé gli esercizi migliori, invece di tante modalità di allenamento; decidere se a tempo o a numero di domande (nota dal sito, 2026-11-26)
-- [ ] Modalità "battitura": appare un numero e lo riscrivo uguale col tastierino, per misurare il tempo perso a scrivere (nota dal sito, 2026-11-26)
+- [x] Modalità "battitura": appare un numero e lo riscrivo uguale col tastierino, per misurare il tempo perso a scrivere (nota dal sito, 2026-11-26)
 
 ## Idee
 - [ ] Sincronizzazione fra dispositivi: Worker + D1 con un "codice di sincronizzazione" (niente login)
@@ -39,9 +39,11 @@
 - Livelli: tempo = riferimento × k, con k = 45 / punteggio nella Classica (25, 40, 55, 75 → Principiante, Intermedio, Avanzato, Pro). Riferimenti di +, −, × dal foglio di Alessio (per arrivare a 45), il resto stimato: non esistono norme pubblicate per questi tempi.
 - Bug corretto (2026-11-21): l'allenamento "tabellina del N" usava il secondo fattore fino a 100, quindi 9 domande su 10 erano 1×2 cifre e non contavano come tabelline; ora 2–12.
 - Statistiche sulle domande, non sulle partite (2026-11-21): ogni domanda con il suo tempo è un dato e si raggruppa per quello che è (passo, fatto delle tabelline), non per la modalità da cui viene, perché una modalità mescola tipi di domanda diversi. Tolti i grafici per modalità (restano la tabella delle modalità con Gioca e il grafico dei punti della Classica) e la tabella per operazione (gli errori sono passati nella tabella dei passi). Le partite importate da Zetamac hanno solo punteggi: restano nella tabella delle modalità e, se Classica, nel suo grafico.
+- Battitura (2026-11-29): i numeri riscritti stanno in `ty`, non in `qs`, perché tutte le statistiche delle domande assumono un'operazione e un passo. Solo interi di 1–4 cifre (le risposte della Classica), niente decimali per ora. Il tempo misurato include la lettura del numero, quindi la "quota battitura" è una stima per eccesso. Toglierla dai tempi dei passi (tempo di pensiero = risposta − battitura) è rimandato: prima servono dati.
 - Il nome Zetamac non si usa: la modalità di riferimento si chiama "Classica".
 
 ## Log
+- 2026-11-29: modalità Battitura (60 s, riscrivere numeri di 1–4 cifre), salvata in `ty` a parte dalle domande; nelle statistiche tempo di battitura per numero di cifre e quota sul tempo di risposta della stessa lunghezza.
 - 2026-11-29: note dal sito portate nel ROADMAP (etichette di difficoltà nelle statistiche, allenamento automatico unico, modalità battitura).
 - 2026-11-21: statistiche ripensate sulle domande invece che sulle partite: un grafico per passo (un punto per domanda, mediana delle ultime 25, livelli tratteggiati, asse log comune), mappa di calore delle tabelline × e ÷ per fatto; tolti i grafici per modalità e la tabella per operazione; errori di battitura nella tabella dei passi.
 - 2026-11-21: analisi dell'export del 21/11 (1960 domande): ×/÷ oltre le tabelline, il salto è fra senza riporto e con riporto (× 2,4 → 5,4 → 6,5 s; ÷ 2,6 → 5,5 → 5,5 s), più che fra riporto piccolo e grande; × senza riporto migliorato molto con l'allenamento (3,5 → 2,2 s), tabelline × 1,48 → 1,28 s, decimali 18,6 → 9,6 s. Fatti lenti: 5×8, 6×9, 6×8, 4×9, 6×7, 3×8, 4×7, 4×8 (2,1–2,8 s contro 1,4 di mediana). ÷ tabelline più lente di × (1,8 contro 1,4 s, 16% errori). + e − hanno pochi dati (20–30 per passo) e i fatti a 1 cifra non sono mai stati misurati. Il "Tabelline 12" della nota era la finestra delle ultime 40 domande, piena dell'allenamento sul 12: risolto dalla media pesata su tutte le domande.

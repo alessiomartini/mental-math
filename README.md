@@ -7,6 +7,7 @@ https://alessiomartini.github.io/mental-math/
 - **Altre modalità**: tabelline, tabelline estese (2–20), decimali, numeri grandi, oppure personalizzata (operazioni, intervalli, cifre decimali, durata).
 - **Statistiche automatiche**: ogni domanda viene salvata (tempo, errori di battitura) nel `localStorage` del browser. Niente account; Esporta/Importa JSON per backup o per cambiare dispositivo.
 - **Percorso a passi**: ogni operazione è divisa in 21 passi, dai fatti a memoria (tabelline, somme a 1 cifra) ai riporti grandi; per ogni passo tempo (media pesata nel tempo, ± errore standard), livello raggiunto e allenamento; il ★ indica il prossimo passo. Radar delle abilità in secondi per domanda con i livelli di riferimento (Principiante, Intermedio, Avanzato, Pro).
+- **Battitura**: 60 s in cui si riscrive il numero mostrato (1–4 cifre); nelle statistiche il tempo di battitura per numero di cifre accanto al tempo delle risposte della stessa lunghezza. Salvata a parte (`ty` nei dati), fuori dalle statistiche delle domande.
 - **Lacune**: confronta il tempo mediano per tipo di domanda (×7, ÷7, addizioni con 2 riporti, decimali…) con quello della sua operazione e propone un allenamento mirato per ognuna.
 
 ## Avviare in locale
