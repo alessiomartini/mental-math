@@ -18,6 +18,9 @@
 - [x] Analisi dei dati con l'export del 21/11 (risultati nel Log)
 - [ ] Verificare le ipotesi: + e − fatti a 1 cifra (mai misurati), + 2 cifre con 1 riporto rispetto a × con riporto
 - [ ] Giocare qualche settimana e tarare le soglie delle lacune (ora: n ≥ 10, mediana ≥ 1,25× la propria operazione)
+- [ ] Statistiche: al posto della sezione "lacune", un'etichetta colorata (verde → rosso) nella tabella delle modalità; aggiungere più modalità/raggruppamenti, anche sovrapposti, per far emergere i gruppi in cui faccio fatica (nota dal sito, 2026-11-26)
+- [ ] Un solo "Allenamento" automatico che sceglie da sé gli esercizi migliori, invece di tante modalità di allenamento; decidere se a tempo o a numero di domande (nota dal sito, 2026-11-26)
+- [ ] Modalità "battitura": appare un numero e lo riscrivo uguale col tastierino, per misurare il tempo perso a scrivere (nota dal sito, 2026-11-26)
 
 ## Idee
 - [ ] Sincronizzazione fra dispositivi: Worker + D1 con un "codice di sincronizzazione" (niente login)
@@ -39,6 +42,7 @@
 - Il nome Zetamac non si usa: la modalità di riferimento si chiama "Classica".
 
 ## Log
+- 2026-11-29: note dal sito portate nel ROADMAP (etichette di difficoltà nelle statistiche, allenamento automatico unico, modalità battitura).
 - 2026-11-21: statistiche ripensate sulle domande invece che sulle partite: un grafico per passo (un punto per domanda, mediana delle ultime 25, livelli tratteggiati, asse log comune), mappa di calore delle tabelline × e ÷ per fatto; tolti i grafici per modalità e la tabella per operazione; errori di battitura nella tabella dei passi.
 - 2026-11-21: analisi dell'export del 21/11 (1960 domande): ×/÷ oltre le tabelline, il salto è fra senza riporto e con riporto (× 2,4 → 5,4 → 6,5 s; ÷ 2,6 → 5,5 → 5,5 s), più che fra riporto piccolo e grande; × senza riporto migliorato molto con l'allenamento (3,5 → 2,2 s), tabelline × 1,48 → 1,28 s, decimali 18,6 → 9,6 s. Fatti lenti: 5×8, 6×9, 6×8, 4×9, 6×7, 3×8, 4×7, 4×8 (2,1–2,8 s contro 1,4 di mediana). ÷ tabelline più lente di × (1,8 contro 1,4 s, 16% errori). + e − hanno pochi dati (20–30 per passo) e i fatti a 1 cifra non sono mai stati misurati. Il "Tabelline 12" della nota era la finestra delle ultime 40 domande, piena dell'allenamento sul 12: risolto dalla media pesata su tutte le domande.
 - 2026-11-21: note dal sito: percorso a 21 passi, radar in secondi con livelli e barre d'errore, media pesata nel tempo, test per passi, niente domanda ripetuta, corretto l'allenamento delle tabelline, script di analisi in `tools/`.
