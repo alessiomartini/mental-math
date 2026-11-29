@@ -212,9 +212,27 @@
     return c;
   }
 
+  // ---------- typing: retype the number shown, to measure how much of the answer time is typing (site note, 2026-11-26) ----------
+  // 1-4 digits, uniform, like the answers of Classica. Never the same number twice in a row.
+  function typingQ(r, prev) {
+    for (;;) {
+      var d = rnd(1, 4, r), s = String(d === 1 ? rnd(0, 9, r) : rnd(Math.pow(10, d - 1), Math.pow(10, d) - 1, r));
+      if (!prev || s !== prev.x) return { op: 'T', x: s, ans: s, al: s.length };
+    }
+  }
+  // Per number of digits: typing time, time of the answers with that many digits, and the share spent typing.
+  function typingStats(ty, qs, now) {
+    now = now || Date.now();
+    return [1, 2, 3, 4].map(function (L) {
+      var t = estimate(ty.filter(function (q) { return q.al === L; }), now), a = estimate(qs.filter(function (q) { return q.al === L && !q.skip; }), now);
+      return { al: L, n: t.n, ms: t.ms, ansN: a.n, ansMs: a.ms, share: t.ms != null && a.ms != null ? Math.min(1, t.ms / a.ms) : null };
+    });
+  }
+
   // Sessions with the same key had the same rules, so their scores are comparable.
   function modeKey(c) {
     if (c.test) return '"test"';
+    if (c.typing) return '"battitura"';
     var as = c.add.on || c.sub, md = c.mul.on || c.div;
     return JSON.stringify([c.dur, c.dec || 0, c.add.on, c.sub, as && c.add.a, as && c.add.b, c.mul.on, c.div, md && c.mul.a, md && c.mul.b, c.focus || '']);
   }
@@ -297,6 +315,6 @@
     return Math.round(100 * Math.exp(s / qs.length));
   }
 
-  var api = { PRESETS: PRESETS, SKILLS: SKILLS, STEPS: STEPS, LEVELS: LEVELS, skillOf: skillOf, stepOf: stepOf, testQueue: testQueue, testIndex: testIndex, skillScores: skillScores, stepScores: stepScores, nextSteps: nextSteps, estimate: estimate, levelOf: levelOf, OPNAME: OPNAME, fmt: fmt, carries: carries, makeQ: makeQ, nextQ: nextQ, isRight: isRight, isPrefix: isPrefix, analyse: analyse, label: label, drill: drill, modeKey: modeKey, median: median, tagsFor: tagsFor };
+  var api = { PRESETS: PRESETS, SKILLS: SKILLS, STEPS: STEPS, LEVELS: LEVELS, skillOf: skillOf, stepOf: stepOf, testQueue: testQueue, testIndex: testIndex, skillScores: skillScores, stepScores: stepScores, nextSteps: nextSteps, estimate: estimate, levelOf: levelOf, OPNAME: OPNAME, fmt: fmt, carries: carries, makeQ: makeQ, nextQ: nextQ, isRight: isRight, isPrefix: isPrefix, analyse: analyse, label: label, drill: drill, modeKey: modeKey, typingQ: typingQ, typingStats: typingStats, median: median, tagsFor: tagsFor };
   if (typeof module !== 'undefined') module.exports = api; else root.MM = api;
 })(this);

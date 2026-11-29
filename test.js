@@ -70,4 +70,9 @@ for (let i = 0; i < 200; i++) { const q = M.nextQ(r2); assert.ok(Math.floor(Numb
 const r0d = M.drill('÷r0');
 for (let i = 0; i < 100; i++) { const q = M.nextQ(r0d); assert.strictEqual(q.op, '÷'); assert.ok(q.tags.includes('÷r0')); }
 assert.ok(M.nextQ(M.PRESETS.tabelline).tags.some(t => /^[×÷]\d+$/.test(t)));
+// typing: 1-4 digit integers, never twice in a row; stats compare with answers of the same length
+{ let p = null; for (let i = 0; i < 500; i++) { const q = M.typingQ(null, p); assert.ok(/^(0|[1-9]\d{0,3})$/.test(q.x) && q.al === q.x.length && q.x !== (p && p.x)); p = q; } }
+const ts = M.typingStats([...Array(10)].map(() => ({ al: 2, ms: 500, s: now })), [...Array(10)].map(() => ({ al: 2, ms: 2000, s: now })), now);
+assert.ok(Math.abs(ts[1].share - 0.25) < 1e-9 && ts[0].ms === null);
+assert.strictEqual(M.modeKey({ typing: true }), '"battitura"');
 console.log('ok');
