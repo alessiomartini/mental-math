@@ -79,4 +79,16 @@ assert.ok(M.nextQ(M.PRESETS.tabelline).tags.some(t => /^[×÷]\d+$/.test(t)));
 const ts = M.typingStats([...Array(10)].map(() => ({ al: 2, ms: 500, s: now })), [...Array(10)].map(() => ({ al: 2, ms: 2000, s: now })), now);
 assert.ok(Math.abs(ts[1].share - 0.25) < 1e-9 && ts[0].ms === null);
 assert.strictEqual(M.modeKey({ typing: true }), '"battitura"');
+// auto training: with no data, mostly the first step of each operation; a slow step weighs more than a fast one
+{
+  const q0 = M.autoQueue([], now, 300);
+  assert.strictEqual(q0.length, 300);
+  const first = q0.filter(q => ['×:t', '÷:t', '+:f', '-:f'].includes(M.stepOf(q))).length;
+  assert.ok(first > 200, first);
+  const mk = (x, y, ms) => [...Array(20)].map(() => ({ op: '×', x, y, ms, s: now }));
+  const w = M.autoWeights(mk('7', '8', 600).concat(mk('7', '86', 9000), mk('3', '21', 900)), now); // tables fast, 7×86 (×:2) slow, 3×21 (×:0) fast
+  const W = id => w.find(x => x.id === id).w;
+  assert.ok(W('×:2') > W('×:0') && W('×:t') < 1, JSON.stringify(w.slice(0, 5)));
+  assert.strictEqual(M.modeKey({ auto: true }), '"auto"');
+}
 console.log('ok');

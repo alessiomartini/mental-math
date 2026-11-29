@@ -83,11 +83,11 @@
   var game = null, input = $('#answer');
   function start(cfg) {
     game = { cfg: cfg, score: 0, qs: [], end: Date.now() + cfg.dur * 1000, q: null, shown: 0, slip: false };
-    if (cfg.test) { game.queue = MM.testQueue(); game.total = game.queue.length; }
+    if (cfg.test || cfg.auto) { game.queue = cfg.test ? MM.testQueue() : MM.autoQueue(db.qs); game.total = game.queue.length; }
     show('play'); input.value = ''; input.focus();
     $('#score').textContent = 0;
-    $('#tlabel').textContent = cfg.test ? 'Domanda' : 'Tempo:';
-    $('#skip-row').hidden = !cfg.test;
+    $('#tlabel').textContent = game.queue ? 'Domanda' : 'Tempo:';
+    $('#skip-row').hidden = !game.queue;
     next(); tick();
   }
   function next() {
@@ -127,10 +127,11 @@
   });
   $('#skip').addEventListener('click', function () { if (game && game.queue) { record(true); input.focus(); } });
   $('#start-test').addEventListener('click', function () { start({ test: true, name: 'Test delle abilità', dur: 0 }); });
+  $('#start-auto').addEventListener('click', function () { start({ auto: true, name: 'Allenamento automatico', dur: 0 }); });
   $('#start-typing').addEventListener('click', function () { start({ typing: true, name: 'Battitura', dur: 60 }); });
   function finish() {
     var g = game; game = null;
-    if (g.cfg.test) g.score = MM.testIndex(g.qs);
+    if (g.queue) g.score = MM.testIndex(g.qs);
     var key = MM.modeKey(g.cfg), prev = db.sessions.filter(function (s) { return s.key === key; });
     var best = prev.reduce(function (m, s) { return Math.max(m, s.score); }, 0);
     var id = Date.now();
@@ -139,7 +140,7 @@
     save();
     lastCfg = g.cfg;
     $('#res-radar').innerHTML = g.cfg.test ? radarSvg(MM.skillScores(db.qs)) + stepTable(MM.stepScores(db.qs)) : '';
-    $('#res-score').textContent = g.cfg.test ? 'Indice delle abilità: ' + g.score + ' (100 ≈ chi fa 45 nella Classica)' : 'Punteggio: ' + g.score;
+    $('#res-score').textContent = g.queue ? 'Indice delle abilità: ' + g.score + ' (100 ≈ chi fa 45 nella Classica)' : 'Punteggio: ' + g.score;
     var slips = g.qs.filter(function (q) { return q.slip; }).length;
     $('#res-detail').textContent = g.cfg.name + '. ' + (prev.length ? (g.score > best ? 'Nuovo record (prima ' + best + ').' : 'Record: ' + best + '.') : 'Prima partita in questa modalità.') +
       (g.qs.length ? ' Tempo mediano ' + (MM.median(g.qs.map(function (q) { return q.ms; })) / 1000).toFixed(1) + ' s per domanda, ' + slips + ' con errori di battitura.' : '');
@@ -168,11 +169,6 @@
     var head = '<tr><th>Gruppo</th><th>Raggruppato per</th><th>Difficoltà</th><th>Tempo</th><th>N</th><th title="Domande con almeno un errore di battitura">Errori</th><th></th></tr>';
     return '<div class="scroll"><table class="skills groups">' + head + ok.map(row).join('') + '</table></div>' +
       (few.length ? '<details><summary>Gruppi con meno di 10 domande (' + few.length + ')</summary><div class="scroll"><table class="skills groups">' + head + few.map(row).join('') + '</table></div></details>' : '');
-  }
-  function hardHtml(max) {
-    return MM.groupStats(db.qs).filter(function (g) { return g.rel >= 1.15 && g.drill; }).slice(0, max).map(function (g) {
-      return '<div class="gap"><span><b>' + esc(g.name) + '</b> ' + chip(g.rel) + '<br><small>' + sec(g.ms) + ' · ' + g.n + ' domande</small></span><button class="primary" data-drill="' + esc(g.id) + '">Allenati</button></div>';
-    }).join('');
   }
   // Radar (spider) chart on one absolute axis: seconds per question on a log scale, 15 s at the centre, 0.5 s
   // on the edge, so faster = further out and every skill shares the same scale (Alessio's site note, 2026-11-21).
@@ -223,16 +219,11 @@
     return '<div class="scroll"><table class="skills"><tr><th>Passo</th><th>Tempo</th><th>N</th><th title="Domande con almeno un errore di battitura">Errori</th><th>Livello</th><th></th></tr>' + rows + '</table></div>' +
       '<p class="muted"><small>★ = prossimo passo: il primo di ogni operazione non ancora ad Avanzato. Livello Avanzato di un passo = ' + MM.LEVELS[2].k + ' × il suo tempo di riferimento.</small></p>';
   }
-  function nextHtml() {
-    if (!db.qs.length) return '';
-    return MM.nextSteps(MM.stepScores(db.qs)).map(function (s) {
-      return '<div class="gap step"><span><b>' + esc(s.name) + '</b><br><small>' + (s.ms == null ? 'pochi dati: prova questo passo' : sec(s.ms) + ' ora, ' + lvName(s.level) + '; Avanzato = ' + sec(s.base * MM.LEVELS[2].k)) + '</small></span>' +
-        '<button class="primary" data-drill="' + esc(s.id) + '">Allenati</button></div>';
-    }).join('');
-  }
+  // Home: one automatic training instead of a list of drills; says what it will mostly ask.
   function renderHome() {
-    var h = hardHtml(3), p = nextHtml();
-    $('#gaps-short').innerHTML = (p ? '<h2>Prossimi passi</h2>' + p : '') + (h ? '<h2>Da migliorare</h2>' + h : '') + (db.sessions.length ? '' : '<p class="muted">Gioca qualche partita: il sito trova da solo dove sei più lento e ti propone esercizi mirati.</p>');
+    var ws = MM.autoWeights(db.qs, Date.now()).sort(function (a, b) { return b.w - a.w; }).slice(0, 4);
+    var name = function (id) { return MM.STEPS.filter(function (s) { return s.id === id; })[0].name; };
+    $('#auto-focus').textContent = 'Ora soprattutto: ' + ws.map(function (w) { return name(w.id); }).join(', ') + '.';
   }
   // Stats are built on questions, not games: every answered question is one data point, grouped by what it is
   // (its ladder step, or its table fact), never by the mode it came from (a mode mixes several kinds of question).
