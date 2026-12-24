@@ -45,6 +45,7 @@
 - Il nome Zetamac non si usa: la modalità di riferimento si chiama "Classica".
 
 ## Log
+- 2026-12-24: widget note 2.1: sulla pagina resta solo il pulsante Feedback, i link al sito personale stanno nel pannello
 - 2026-11-29: Allenamento automatico (30 domande mescolate pesate su frontiera, lentezza e ripasso) al posto delle liste di allenamenti in home.
 - 2026-11-29: "Lacune" sostituite da "Gruppi di domande": tanti raggruppamenti sovrapposti con etichetta di difficoltà verde → rosso e Allenati; la stessa etichetta nella tabella delle modalità; "Da migliorare" in home usa i gruppi.
 - 2026-11-29: modalità Battitura (60 s, riscrivere numeri di 1–4 cifre), salvata in `ty` a parte dalle domande; nelle statistiche tempo di battitura per numero di cifre e quota sul tempo di risposta della stessa lunghezza.
